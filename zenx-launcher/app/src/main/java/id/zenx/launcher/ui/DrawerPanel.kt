@@ -44,8 +44,8 @@ class DrawerPanel(context: Context) : FrameLayout(context) {
         get() = openState
     private var openState = false
 
-    private val adapter = AppsAdapter(context) { entry -> resolveIcon(entry) }
     private var resolveIcon: (AppEntry) -> android.graphics.drawable.Drawable = { it.icon }
+    private val adapter = AppsAdapter(context) { entry -> resolveIcon(entry) }
 
     private val grid = GridView(context)
     private val searchBox = EditText(context)

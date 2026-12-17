@@ -48,7 +48,24 @@ jobs:
 
       - name: Build debug APK
         working-directory: zenx-launcher
-        run: ./gradlew assembleDebug --stacktrace --no-daemon
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --stacktrace --no-daemon 2>&1 | tee build.log
+
+      - name: Surface build errors as annotations
+        if: failure()
+        working-directory: zenx-launcher
+        run: |
+          # Job console logs are hard to retrieve for some consumers; emit
+          # the interesting lines as GitHub error annotations instead.
+          grep -E "^e: |error: |Caused by:|FAILURE: Build failed|What went wrong|> Task .* FAILED" build.log \
+            | head -60 | sort -u | while IFS= read -r line; do
+              echo "::error::${line:0:3500}"
+            done
+          echo "::error::LOGTAIL_BEGIN"
+          tail -40 build.log | while IFS= read -r line; do
+              echo "::error::${line:0:3500}"
+            done
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
