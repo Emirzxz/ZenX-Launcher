@@ -77,7 +77,9 @@ object WallpaperTinter {
     private fun extract(context: android.content.Context): Int? {
         return try {
             val wm = WallpaperManager.getInstance(context)
-            val drawable: Drawable = wm.wallpaper ?: return null
+            // getWallpaper() was removed from newer SDKs; getDrawable(which)
+            // is the supported accessor (returns the live wallpaper drawable).
+            val drawable: Drawable = wm.getDrawable(WallpaperManager.FLAG_SYSTEM) ?: return null
             val bitmap = drawable.toSmallBitmap(72)
             if (bitmap == null) {
                 null
