@@ -41,7 +41,8 @@ class FolderIconView(context: Context) : LinearLayout(context) {
 
         addView(
             preview,
-            LayoutParams(Ui.px(context, 52), Ui.px(context, 52), Gravity.CENTER_HORIZONTAL).apply {
+            LayoutParams(Ui.px(context, 52), Ui.px(context, 52)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
                 topMargin = Ui.px(context, 6)
             },
         )
@@ -56,7 +57,8 @@ class FolderIconView(context: Context) : LinearLayout(context) {
         labelView.setIncludeFontPadding(false)
         addView(
             labelView,
-            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL).apply {
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
                 topMargin = Ui.px(context, 4)
             },
         )

@@ -285,8 +285,8 @@ class MainActivity : Activity(), DragController.Callbacks {
         dockKeys.clear()
         val restored = HomeLayoutIO.fromJson(prefs.layoutJson)
         if (restored != null) {
-            for (page in restored.first) pages.add(ArrayList(page))
-            dockKeys.addAll(restored.second)
+            for (page in restored.pages) pages.add(ArrayList(page))
+            dockKeys.addAll(restored.dock)
             while (dockKeys.size < gridCols) dockKeys.add(null)
             folders.clear()
             folderTitles.clear()

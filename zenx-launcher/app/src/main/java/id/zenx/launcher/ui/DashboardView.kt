@@ -7,6 +7,7 @@ package id.zenx.launcher.ui
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Canvas
 import android.graphics.Color
