@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launcher theme: transparent system bars over the live wallpaper. -->
+    <style name="Theme.ZenX.Launcher" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorPrimary">@color/zenx_accent</item>
+        <item name="android:colorAccent">@color/zenx_accent</item>
+    </style>
+
+    <!-- Settings theme: solid dark surface. -->
+    <style name="Theme.ZenX.Settings" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/zenx_bg</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@color/zenx_bg</item>
+        <item name="android:navigationBarColor">@color/zenx_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorPrimary">@color/zenx_accent</item>
+        <item name="android:colorAccent">@color/zenx_accent</item>
+    </style>
+</resources>

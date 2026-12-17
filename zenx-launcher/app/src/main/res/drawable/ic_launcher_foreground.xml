@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Original ZenX monogram: an angular "Z" with a motion slash, drawn as
+  vectors so it stays crisp at every size. No third-party artwork.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Soft red glow behind the monogram. -->
+    <path
+        android:fillColor="#26FF3B4E"
+        android:pathData="M54,54 m-30,0 a30,30 0 1,1 60,0 a30,30 0 1,1 -60,0" />
+
+    <!-- Echo slash (subtle, behind the Z). -->
+    <path
+        android:fillAlpha="0.35"
+        android:fillColor="#FF3B4E"
+        android:pathData="M66,30 L76,30 L54,80 L44,80 Z" />
+
+    <!-- Main "Z" glyph with a red gradient. -->
+    <path android:pathData="M30,32 L70,32 L70,41 L47,65 L70,65 L70,74 L30,74 L30,65 L53,41 L30,41 Z">
+        <aapt:attr xmlns:aapt="http://schemas.android.com/aapt">
+            <gradient
+                android:endX="70"
+                android:endY="74"
+                android:startX="30"
+                android:startY="32"
+                android:type="linear">
+                <item
+                    android:color="#FFFF5A6A"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFC1121F"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Accent tick above the glyph. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M30,26 L44,26 L44,29 L30,29 Z" />
+</vector>

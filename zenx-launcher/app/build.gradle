@@ -1,0 +1,48 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'id.zenx.launcher'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'id.zenx.launcher'
+        minSdk 26        // Android 8.0+; fully compatible with Android 13/14
+        targetSdk 34
+        versionCode 1
+        versionName '1.0.0-alpha1'
+        vectorDrawables.useSupportLibrary = true
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            // Kept unminified for now; R8 rules can be added once the
+            // release pipeline is proven on CI.
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+    // Intentionally empty: ZenX Launcher uses only the Android SDK +
+    // Kotlin standard library to keep the build reproducible and lean.
+}

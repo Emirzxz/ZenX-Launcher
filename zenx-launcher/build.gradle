@@ -1,0 +1,7 @@
+// ZenX Launcher — original gaming launcher (package id.zenx.launcher).
+// Apache-2.0. This module is an independent Gradle build nested in the
+// ZenX-Launcher repository and does not share the Lawnchair build.
+plugins {
+    id 'com.android.application' version '8.5.2' apply false
+    id 'org.jetbrains.kotlin.android' version '2.0.21' apply false
+}

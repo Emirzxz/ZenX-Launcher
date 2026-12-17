@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  API 29+ overlay. NOTE: a config-specific style definition REPLACES the
+  base one entirely, so every base item is repeated here.
+-->
+<resources>
+    <style name="Theme.ZenX.Launcher" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorPrimary">@color/zenx_accent</item>
+        <item name="android:colorAccent">@color/zenx_accent</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+    </style>
+
+    <style name="Theme.ZenX.Settings" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/zenx_bg</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@color/zenx_bg</item>
+        <item name="android:navigationBarColor">@color/zenx_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorPrimary">@color/zenx_accent</item>
+        <item name="android:colorAccent">@color/zenx_accent</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+    </style>
+</resources>

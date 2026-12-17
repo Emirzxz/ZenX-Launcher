@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ZenX Launcher</string>
+    <string name="settings_title">ZenX Settings</string>
+
+    <!-- Home screen menus -->
+    <string name="menu_wallpaper">Wallpaper</string>
+    <string name="menu_widgets">Widgets</string>
+    <string name="menu_home_settings">Home settings</string>
+    <string name="menu_set_default">Set as default home</string>
+
+    <!-- Item menus -->
+    <string name="menu_open">Open</string>
+    <string name="menu_app_info">App info</string>
+    <string name="menu_uninstall">Uninstall</string>
+    <string name="menu_remove">Remove</string>
+    <string name="menu_hide_dashboard">Hide dashboard</string>
+
+    <!-- Dashboard -->
+    <string name="dash_title">ZENX PERFORMANCE</string>
+    <string name="dash_battery">BATTERY</string>
+    <string name="dash_memory">MEMORY</string>
+    <string name="dash_storage">STORAGE</string>
+    <string name="dash_cores">CPU CORES</string>
+    <string name="dash_uptime">UPTIME</string>
+    <string name="dash_charging">CHARGING</string>
+    <string name="dash_game_library">GAME LIBRARY</string>
+    <string name="dash_no_games">No games detected</string>
+
+    <!-- Drawer -->
+    <string name="drawer_search_hint">Search apps</string>
+    <string name="drawer_empty">No apps found</string>
+    <string name="search_web">Search the web for “%1$s”</string>
+
+    <!-- Settings -->
+    <string name="settings_section_theme">Theme</string>
+    <string name="settings_section_grid">Home grid</string>
+    <string name="settings_section_features">Features</string>
+    <string name="settings_section_iconpack">Icon pack</string>
+    <string name="settings_section_wallpaper">Wallpaper</string>
+    <string name="settings_section_default">Default home app</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_accent">Accent color</string>
+    <string name="settings_columns">Columns</string>
+    <string name="settings_rows">Rows</string>
+    <string name="settings_show_labels">Show icon labels</string>
+    <string name="settings_show_dashboard">Gaming dashboard</string>
+    <string name="settings_clock_24h">24-hour clock</string>
+    <string name="settings_iconpack_none">None (system icons)</string>
+    <string name="settings_choose_wallpaper">Choose wallpaper</string>
+    <string name="settings_set_default">Make ZenX the home app</string>
+    <string name="settings_reset_layout">Reset home screen layout</string>
+    <string name="settings_reset_confirm">Reset the home screen to the default ZenX layout? Your current arrangement will be lost.</string>
+    <string name="settings_about_body">ZenX Launcher %1$s\nAn original gaming-focused home app.\n\nLicensed under the Apache License, Version 2.0.\nRepository also contains Lawnchair/Launcher3 code (Apache 2.0).\nNot affiliated with REDMAGIC or Nubia.</string>
+    <string name="settings_applied_on_return">Changes apply when you return to the home screen</string>
+
+    <!-- Misc -->
+    <string name="toast_app_missing">App is not installed anymore</string>
+    <string name="toast_widget_added">Widget added</string>
+    <string name="toast_widget_failed">Could not add this widget</string>
+    <string name="toast_no_space">No free space on this page</string>
+    <string name="toast_layout_reset">Home screen reset</string>
+    <string name="widget_picker_title">Widgets</string>
+    <string name="first_run_title">Welcome to ZenX</string>
+    <string name="first_run_message">Make ZenX Launcher your default home app for the full experience?</string>
+    <string name="first_run_set">Set as default</string>
+    <string name="first_run_later">Later</string>
+    <string name="dialog_cancel">Cancel</string>
+</resources>

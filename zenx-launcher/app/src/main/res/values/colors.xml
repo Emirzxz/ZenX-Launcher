@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Base surface: near-black with a faint blue undertone. -->
+    <color name="zenx_bg">#0B0C11</color>
+    <color name="zenx_bg_elevated">#12141C</color>
+    <color name="zenx_scrim">#B3000000</color>
+    <color name="zenx_home_scrim">#8A000000</color>
+
+    <!-- Accent family (default ZenX Red; runtime accent is switchable). -->
+    <color name="zenx_accent">#FF3B4E</color>
+    <color name="zenx_accent_deep">#C1121F</color>
+    <color name="zenx_accent_glow">#6FFF3B4E</color>
+
+    <!-- Text. -->
+    <color name="zenx_text_primary">#F4F5F7</color>
+    <color name="zenx_text_secondary">#9AA0AC</color>
+    <color name="zenx_text_disabled">#5C6068</color>
+
+    <!-- Card / panel chrome. -->
+    <color name="zenx_card_fill">#CC12141C</color>
+    <color name="zenx_card_stroke">#33FF3B4E</color>
+    <color name="zenx_divider">#1FFFFFFF</color>
+</resources>
