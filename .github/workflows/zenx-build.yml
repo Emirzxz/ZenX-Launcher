@@ -1,8 +1,8 @@
 name: ZenX Launcher CI
 
 # Builds the standalone ZenX Launcher app (zenx-launcher/).
-# The Android SDK/AGP artifacts are fetched on the runner, which has full
-# network access (the dev sandbox does not).
+# GitHub-hosted Ubuntu runners ship an Android SDK (ANDROID_HOME) with
+# command line tools; we just ensure the packages AGP needs and build.
 
 on:
   push:
@@ -29,12 +29,22 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Ensure SDK packages
+      - name: Ensure Android SDK packages
         run: |
-          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" >/dev/null 2>&1 || true
+          set -e
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKM" ]; then
+            echo "sdkmanager not found; installing command line tools"
+            mkdir -p "$SDK/cmdline-tools"
+            curl -fsSL -o /tmp/clt.zip \
+              https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            unzip -q /tmp/clt.zip -d "$SDK/cmdline-tools"
+            mv "$SDK/cmdline-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
+          fi
+          "$SDKM" --version
+          yes | "$SDKM" --licenses >/dev/null || true
+          "$SDKM" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" >/dev/null
 
       - name: Build debug APK
         working-directory: zenx-launcher
