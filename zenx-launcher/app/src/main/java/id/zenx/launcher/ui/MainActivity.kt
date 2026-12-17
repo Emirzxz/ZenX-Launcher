@@ -220,7 +220,7 @@ class MainActivity : Activity(), DragController.Callbacks {
      * forwards the touch stream to the drag controller mid-gesture. */
     inner class RootLayout(context: Context) : FrameLayout(context) {
         override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-            if (this::drag.isInitialized && drag.isDragging) {
+            if (this@MainActivity::drag.isInitialized && drag.isDragging) {
                 return drag.onTouchEvent(ev)
             }
             return super.dispatchTouchEvent(ev)
@@ -958,7 +958,7 @@ class MainActivity : Activity(), DragController.Callbacks {
         }
         if (cellSize <= 0) return 1
         val max = if (horizontal) gridCols else gridRows
-        return ceil(minSize / cellSize).toInt().coerceIn(1, max)
+        return ceil(minSizePx / cellSize).toInt().coerceIn(1, max)
     }
 
     // ---- repository events --------------------------------------------------

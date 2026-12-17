@@ -115,7 +115,7 @@ class AppRepository(private val context: Context) {
                     ri.loadIcon(pm)
                 } catch (t: Throwable) {
                     try {
-                        pm.defaultActivityIcon()
+                        pm.defaultActivityIcon
                     } catch (t2: Throwable) {
                         null
                     }

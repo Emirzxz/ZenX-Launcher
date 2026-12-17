@@ -157,7 +157,7 @@ class DrawerPanel(context: Context) : FrameLayout(context) {
         grid.verticalSpacing = Ui.px(context, 6)
         grid.setPadding(Ui.px(context, 10), Ui.px(context, 6), Ui.px(context, 10), Ui.px(context, 24))
         grid.clipToPadding = false
-        grid.verticalScrollBarEnabled = false
+        grid.isVerticalScrollBarEnabled = false
         grid.adapter = adapter
         grid.setOnItemClickListener { _, _, position, _ ->
             adapter.entryAt(position)?.let { entry ->
