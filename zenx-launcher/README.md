@@ -12,16 +12,25 @@ long-term technical foundation — that build is untouched by this module).
 
 - **Home workspace** — paged, draggable app grid (3–6 columns, 3–7 rows),
   long-press item menus, dock with drag & drop between dock/grid/drawer.
+- **Folders** — drop an app onto another to create a folder (app-on-folder
+  adds, folder-on-app absorbs); tap to open, rename, add/remove apps,
+  delete; contents persist across restarts.
 - **App drawer** — slide-up panel with live search, web-independent, fast.
 - **Gaming dashboard** — custom-drawn widget: glowing dynamic clock (12/24 h),
-  live battery / memory / storage bars, CPU cores, uptime and a quick-launch
-  row of detected games. Removable/movable like any home item.
+  live battery / CPU / memory / storage bars (CPU via /proc/stat where the
+  OS allows it), CPU cores, uptime and a quick-launch row (manually picked
+  apps or auto-detected games). Refreshes are change-driven, not busy-loops.
+  Removable/movable like any home item.
+- **Adaptive accent (optional)** — extracts a color from the current
+  wallpaper and retunes it for readable contrast on the dark theme; falls
+  back to ZenX Red.
 - **Icon packs** — ADW/Nova-style packs (`org.adw.launcher.THEMES` +
-  `appfilter.xml`).
+  `appfilter.xml`), parsed off the main thread.
 - **Widgets** — hosts third-party app widgets with the standard system bind
   flow.
-- **Settings** — accent colors, grid size, labels, dashboard, clock format,
-  icon pack picker, wallpaper, default-home helper, layout reset.
+- **Settings** — accent colors, adaptive-accent toggle, grid size, labels,
+  dashboard, clock format, icon pack picker, wallpaper, default-home
+  helper, layout reset.
 - Dark theme, transparent system bars, smooth snap/fling paging, lean memory
   footprint (zero third-party dependencies — Android SDK + Kotlin only).
 
@@ -57,15 +66,16 @@ app/src/main/java/id/zenx/launcher/
 ├── prefs/ZenXPrefs.kt      # settings + layout storage
 ├── repo/AppRepository.kt   # app list, package events, launching
 ├── icons/                  # IconCache, IconPackManager (appfilter.xml)
-├── util/Ui.kt              # dp/accent/edge-to-edge helpers
+├── util/                   # Ui helpers + WallpaperTinter (accent extraction)
 └── ui/
-    ├── MainActivity.kt     # home: orchestration, menus, widget hosting, drops
+    ├── MainActivity.kt     # home: orchestration, folders, menus, widgets, drops
     ├── WorkspaceView.kt    # paged workspace (fling + snap), DropRegion
     ├── HomeCellLayout.kt   # cell grid math + drag highlight
     ├── DockView.kt         # dock row, DropRegion
     ├── DragController.kt   # long-press drag ghost + drop routing
     ├── DashboardView.kt    # custom-drawn gaming dashboard
     ├── DrawerPanel.kt      # slide-up drawer + search adapter
+    ├── FolderIconView.kt   # folder tile with 2x2 preview
     ├── PageIndicatorView.kt
     ├── AppIconView.kt
     └── SettingsActivity.kt

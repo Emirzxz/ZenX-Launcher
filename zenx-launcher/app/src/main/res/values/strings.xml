@@ -6,6 +6,7 @@
     <!-- Home screen menus -->
     <string name="menu_wallpaper">Wallpaper</string>
     <string name="menu_widgets">Widgets</string>
+    <string name="menu_game_shortcuts">Game shortcuts</string>
     <string name="menu_home_settings">Home settings</string>
     <string name="menu_set_default">Set as default home</string>
 
@@ -15,6 +16,14 @@
     <string name="menu_uninstall">Uninstall</string>
     <string name="menu_remove">Remove</string>
     <string name="menu_hide_dashboard">Hide dashboard</string>
+    <string name="menu_rename_folder">Rename</string>
+    <string name="menu_delete_folder">Delete folder</string>
+
+    <!-- Folders -->
+    <string name="folder_default_name">Folder</string>
+    <string name="folder_add_apps">+ Add apps</string>
+    <string name="folder_rename_title">Rename folder</string>
+    <string name="folder_empty">This folder is empty</string>
 
     <!-- Dashboard -->
     <string name="dash_title">ZENX PERFORMANCE</string>
@@ -41,6 +50,7 @@
     <string name="settings_section_default">Default home app</string>
     <string name="settings_section_about">About</string>
     <string name="settings_accent">Accent color</string>
+    <string name="settings_accent_auto">Adaptive accent (from wallpaper)</string>
     <string name="settings_columns">Columns</string>
     <string name="settings_rows">Rows</string>
     <string name="settings_show_labels">Show icon labels</string>
@@ -66,4 +76,7 @@
     <string name="first_run_set">Set as default</string>
     <string name="first_run_later">Later</string>
     <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_ok">OK</string>
+    <string name="dialog_close">Close</string>
+    <string name="toast_shortcut_limit">Up to 8 shortcuts</string>
 </resources>

@@ -21,6 +21,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
@@ -28,7 +29,12 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
+import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.GridView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import id.zenx.launcher.R
 import id.zenx.launcher.ZenXApp
@@ -38,6 +44,7 @@ import id.zenx.launcher.model.HomeItem
 import id.zenx.launcher.model.HomeLayoutIO
 import id.zenx.launcher.repo.AppRepository
 import id.zenx.launcher.util.Ui
+import id.zenx.launcher.util.WallpaperTinter
 import kotlin.math.abs
 import kotlin.math.ceil
 
@@ -51,6 +58,7 @@ class MainActivity : Activity(), DragController.Callbacks {
         private const val REQ_BIND_WIDGET = 4001
         private const val DEFAULT_PAGES = 3
         private const val TAG = "ZenXMain"
+        const val DASHBOARD_SHORTCUT_MAX = 8
     }
 
     private val app by lazy { application as ZenXApp }
@@ -72,6 +80,13 @@ class MainActivity : Activity(), DragController.Callbacks {
 
     private val pages = ArrayList<MutableList<HomeItem>>()
     private val dockKeys = ArrayList<String?>()
+
+    /** Folder id -> contained app flat keys. */
+    private val folders = LinkedHashMap<String, MutableList<String>>()
+
+    /** Folder id -> display title (blank/missing = default label). */
+    private val folderTitles = HashMap<String, String>()
+
     private var pendingWidgetId = -1
 
     private var gridCols = 4
@@ -98,6 +113,7 @@ class MainActivity : Activity(), DragController.Callbacks {
         drag = DragController(this, root, overlay, this)
         loadLayout()
         ensureDashboard()
+        refreshAutoAccent()
         renderAll()
         repo.addListener {
             mainHandler.post { onAppsChanged() }
@@ -111,7 +127,8 @@ class MainActivity : Activity(), DragController.Callbacks {
     override fun onResume() {
         super.onResume()
         widgetHost.startListening()
-        if (prefs.consumeUiDirty()) {
+        val accentChanged = refreshAutoAccent()
+        if (accentChanged || prefs.consumeUiDirty()) {
             loadLayout()
             ensureDashboard()
             renderAll()
@@ -271,6 +288,10 @@ class MainActivity : Activity(), DragController.Callbacks {
             for (page in restored.first) pages.add(ArrayList(page))
             dockKeys.addAll(restored.second)
             while (dockKeys.size < gridCols) dockKeys.add(null)
+            folders.clear()
+            folderTitles.clear()
+            for ((id, keys) in restored.folders) folders[id] = keys.toMutableList()
+            folderTitles.putAll(restored.titles)
         } else {
             repeat(DEFAULT_PAGES) { pages.add(ArrayList()) }
             fillDockDefaults()
@@ -320,6 +341,7 @@ class MainActivity : Activity(), DragController.Callbacks {
     /** Drops entries that point at uninstalled apps / dead widget ids. */
     private fun validateModel() {
         var changed = false
+        val folderIds = HashSet<String>()
         for (page in pages) {
             val iterator = page.iterator()
             while (iterator.hasNext()) {
@@ -334,7 +356,27 @@ class MainActivity : Activity(), DragController.Callbacks {
                         changed = true
                     }
                     is HomeItem.Dashboard -> Unit
+                    is HomeItem.Folder -> {
+                        if (!folders.containsKey(item.id)) {
+                            iterator.remove()
+                            changed = true
+                        } else {
+                            folderIds.add(item.id)
+                        }
+                    }
                 }
+            }
+        }
+        // Filter folder contents to installed apps; drop empty folders.
+        for (id in folders.keys.toList()) {
+            val kept = folders[id]!!.filter { repo.find(it) != null }
+            if (kept.isEmpty() || !folderIds.contains(id)) {
+                folders.remove(id)
+                folderTitles.remove(id)
+                changed = true
+            } else if (kept != folders[id]) {
+                folders[id] = kept.toMutableList()
+                changed = true
             }
         }
         if (changed) persist()
@@ -367,7 +409,7 @@ class MainActivity : Activity(), DragController.Callbacks {
     }
 
     private fun persist() {
-        prefs.layoutJson = HomeLayoutIO.toJson(pages, dockKeys)
+        prefs.layoutJson = HomeLayoutIO.toJson(pages, dockKeys, folders, folderTitles)
     }
 
     // ---- rendering --------------------------------------------------------
@@ -451,8 +493,8 @@ class MainActivity : Activity(), DragController.Callbacks {
             DashboardView(this).apply {
                 accentColor = accent
                 clock24h = prefs.clock24h
-                setGames(repo.games())
-                onGameTap = { game -> repo.launch(game) }
+                bindShortcuts(this)
+                onShortcutTap = { shortcut -> repo.launch(shortcut) }
                 setOnClickListener { openSettings() }
                 setOnLongClickListener {
                     drag.startDrag(
@@ -466,7 +508,29 @@ class MainActivity : Activity(), DragController.Callbacks {
                 }
             }
         }
+        is HomeItem.Folder -> {
+            FolderIconView(this).apply {
+                bind(
+                    title = folderTitle(item.id),
+                    icons = folderContents(item.id).map { resolveEntryIcon(it) },
+                    showLabels = prefs.showLabels,
+                    accent = accent,
+                )
+                setOnClickListener { openFolderDialog(item.id) }
+                attachDrag(this, item, pageIdx)
+            }
+        }
         is HomeItem.Widget -> widgetView(item, pageIdx, accent)
+    }
+
+    /** Manual dashboard shortcuts when set, auto-detected games otherwise. */
+    private fun bindShortcuts(dashboard: DashboardView) {
+        val manual = prefs.gameShortcuts.mapNotNull { repo.find(it) }
+        if (manual.isNotEmpty()) {
+            dashboard.setShortcuts(manual, auto = false)
+        } else {
+            dashboard.setShortcuts(repo.games(), auto = true)
+        }
     }
 
     private fun widgetView(item: HomeItem.Widget, pageIdx: Int, accent: Int): View? {
@@ -530,6 +594,7 @@ class MainActivity : Activity(), DragController.Callbacks {
             val offset = when (view) {
                 is AppIconView -> view.lastTouch()
                 is DashboardView -> view.lastTouchX to view.lastTouchY
+                is FolderIconView -> view.lastTouchX to view.lastTouchY
                 else -> view.width / 2f to view.height / 2f
             }
             drag.startDrag(
@@ -560,16 +625,12 @@ class MainActivity : Activity(), DragController.Callbacks {
         removeAt(from)
 
         if (to.page == Slot.DOCK_PAGE) {
+            // Folders are a workspace-only concept; the dock holds apps.
             val dockApp = item as? HomeItem.App
             if (dockApp != null && to.col < dockKeys.size) {
                 dockKeys[to.col] = dockApp.key
             } else if (dockApp == null) {
-                if (modelFirstFree(item.colSpan, item.rowSpan) == null) {
-                    if (item is HomeItem.Widget) widgetHost.deleteAppWidgetId(item.hostId)
-                } else {
-                    val slot = modelFirstFree(item.colSpan, item.rowSpan) ?: return
-                    placeAt(item, slot)
-                }
+                placeInFreeOrDrawer(item)
             }
             (displaced as? HomeItem.App)?.let { displacedApp ->
                 if (from.page != Slot.DOCK_PAGE && canPlaceModel(from.page, displacedApp, from.col, from.row)) {
@@ -581,31 +642,67 @@ class MainActivity : Activity(), DragController.Callbacks {
                 }
             }
         } else {
-            placeAt(item, to)
-            if (displaced != null && displaced != item) {
-                var placed = false
-                if (from.page != Slot.DOCK_PAGE &&
-                    canPlaceModel(from.page, displaced, from.col, from.row)
-                ) {
-                    placeAt(displaced, from.copy(cs = displaced.colSpan, rs = displaced.rowSpan))
-                    placed = true
-                } else if (from.page == Slot.DOCK_PAGE) {
-                    (displaced as? HomeItem.App)?.let { dockApp ->
-                        if (from.col < dockKeys.size) {
-                            dockKeys[from.col] = dockApp.key
-                            placed = true
+            val merged = displaced != null && tryMerge(item, displaced, to)
+            if (!merged) {
+                placeAt(item, to)
+                if (displaced != null && displaced != item) {
+                    var placed = false
+                    if (from.page != Slot.DOCK_PAGE &&
+                        canPlaceModel(from.page, displaced, from.col, from.row)
+                    ) {
+                        placeAt(displaced, from.copy(cs = displaced.colSpan, rs = displaced.rowSpan))
+                        placed = true
+                    } else if (from.page == Slot.DOCK_PAGE) {
+                        (displaced as? HomeItem.App)?.let { dockApp ->
+                            if (from.col < dockKeys.size) {
+                                dockKeys[from.col] = dockApp.key
+                                placed = true
+                            }
                         }
                     }
+                    if (!placed) placeInFreeOrDrawer(displaced)
                 }
-                if (!placed) placeInFreeOrDrawer(displaced)
             }
         }
         persist()
         renderAll()
     }
 
+    /**
+     * Folder creation on drop: app-on-app creates a folder, app-on-folder
+     * adds, folder-on-app absorbs. Returns true when a merge happened and
+     * the destination slot is already occupied by the folder.
+     */
+    private fun tryMerge(item: HomeItem, displaced: HomeItem, to: Slot): Boolean {
+        val dropped = item as? HomeItem.App
+        val occupant = displaced as? HomeItem.App
+        val isSmallApp = { app: HomeItem.App -> app.colSpan == 1 && app.rowSpan == 1 }
+
+        if (dropped != null && occupant != null && isSmallApp(dropped) && isSmallApp(occupant)) {
+            val id = newFolderId()
+            folders[id] = mutableListOf(occupant.key, dropped.key)
+            placeAt(HomeItem.Folder(id, 0, 0, 1, 1), to)
+            return true
+        }
+        if (dropped != null && displaced is HomeItem.Folder) {
+            folders[displaced.id]?.add(dropped.key)
+            placeAt(displaced.withSlot(to), to)
+            return true
+        }
+        if (item is HomeItem.Folder && occupant != null && isSmallApp(occupant)) {
+            folders[item.id]?.add(occupant.key)
+            placeAt(item.withSlot(to), to)
+            return true
+        }
+        return false
+    }
+
     override fun onDragNoMove(item: HomeItem, from: Slot) {
-        showItemMenu(item, from)
+        if (item is HomeItem.Folder) {
+            openFolderDialog(item.id)
+        } else {
+            showItemMenu(item, from)
+        }
     }
 
     override fun onDragCancelled(item: HomeItem, from: Slot) {
@@ -679,6 +776,7 @@ class MainActivity : Activity(), DragController.Callbacks {
     private fun HomeItem.withSlot(slot: Slot): HomeItem = when (this) {
         is HomeItem.App -> copy(col = slot.col, row = slot.row, colSpan = slot.cs, rowSpan = slot.rs)
         is HomeItem.Dashboard -> copy(col = slot.col, row = slot.row, colSpan = slot.cs, rowSpan = slot.rs)
+        is HomeItem.Folder -> copy(col = slot.col, row = slot.row, colSpan = slot.cs, rowSpan = slot.rs)
         is HomeItem.Widget -> copy(col = slot.col, row = slot.row, colSpan = slot.cs, rowSpan = slot.rs)
     }
 
@@ -697,6 +795,7 @@ class MainActivity : Activity(), DragController.Callbacks {
         val labels = arrayOf(
             getString(R.string.menu_wallpaper),
             getString(R.string.menu_widgets),
+            getString(R.string.menu_game_shortcuts),
             getString(R.string.menu_home_settings),
             getString(R.string.menu_set_default),
         )
@@ -705,8 +804,9 @@ class MainActivity : Activity(), DragController.Callbacks {
                 when (which) {
                     0 -> openWallpaperPicker()
                     1 -> showWidgetPicker()
-                    2 -> openSettings()
-                    3 -> requestDefaultHome()
+                    2 -> showShortcutPicker()
+                    3 -> openSettings()
+                    4 -> requestDefaultHome()
                 }
             }
             .show()
@@ -745,6 +845,25 @@ class MainActivity : Activity(), DragController.Callbacks {
                         removeAt(origin)
                         persist()
                         renderAll()
+                    }
+                    .show()
+            }
+            is HomeItem.Folder -> {
+                AlertDialog.Builder(this)
+                    .setItems(
+                        arrayOf(
+                            getString(R.string.menu_rename_folder),
+                            getString(R.string.menu_delete_folder),
+                        ),
+                    ) { _, which ->
+                        when (which) {
+                            0 -> showRenameFolderDialog(item.id)
+                            1 -> {
+                                deleteFolder(item.id)
+                                persist()
+                                renderAll()
+                            }
+                        }
                     }
                     .show()
             }
@@ -793,6 +912,238 @@ class MainActivity : Activity(), DragController.Callbacks {
             }
             .show()
     }
+
+    // ---- folders ------------------------------------------------------------
+
+    private fun newFolderId(): String =
+        "f" + java.util.UUID.randomUUID().toString().substring(0, 8)
+
+    private fun folderTitle(id: String): String =
+        folderTitles[id]?.takeIf { it.isNotBlank() }
+            ?: getString(R.string.folder_default_name)
+
+    private fun folderContents(id: String): List<AppEntry> =
+        folders[id].orEmpty().mapNotNull { repo.find(it) }
+
+    private fun deleteFolder(id: String) {
+        // Re-home the folder's apps to free slots before dropping it.
+        val contents = folders[id].orEmpty()
+        folders.remove(id)
+        folderTitles.remove(id)
+        for (page in pages) {
+            page.removeAll { it is HomeItem.Folder && it.id == id }
+        }
+        for (key in contents) {
+            val slot = modelFirstFree(1, 1) ?: break
+            pages[slot.page].add(HomeItem.App(key, slot.col, slot.row, 1, 1))
+        }
+    }
+
+    private fun removeFromFolder(id: String, key: String) {
+        folders[id]?.remove(key)
+        if (folders[id].isNullOrEmpty()) {
+            deleteFolder(id)
+        }
+    }
+
+    private fun showRenameFolderDialog(id: String, onRenamed: (() -> Unit)? = null) {
+        val input = EditText(this)
+        input.setSingleLine(true)
+        input.setText(folderTitle(id))
+        input.setSelection(input.text.length)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.folder_rename_title)
+            .setView(input)
+            .setPositiveButton(R.string.dialog_ok) { _, _ ->
+                folderTitles[id] = input.text.toString().trim()
+                persist()
+                renderAll()
+                onRenamed?.invoke()
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    /** Small icon+label cell for folder content grids. */
+    private fun makeFolderCell(entry: AppEntry): View {
+        val context = this
+        val cell = LinearLayout(context)
+        cell.orientation = LinearLayout.VERTICAL
+        cell.gravity = Gravity.CENTER_HORIZONTAL
+        cell.setPadding(Ui.px(this, 4), Ui.px(this, 10), Ui.px(this, 4), Ui.px(this, 6))
+        val icon = ImageView(context)
+        icon.scaleType = ImageView.ScaleType.FIT_CENTER
+        icon.setImageDrawable(resolveEntryIcon(entry))
+        cell.addView(icon, LinearLayout.LayoutParams(Ui.px(this, 50), Ui.px(this, 50)))
+        val label = TextView(context)
+        label.text = entry.label
+        label.gravity = Gravity.CENTER
+        label.setSingleLine(true)
+        label.ellipsize = android.text.TextUtils.TruncateAt.END
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        label.setTextColor(0xFFFFFFFF.toInt())
+        label.setShadowLayer(Ui.dp(this, 2f), 0f, Ui.dp(this, 1f), 0xB3000000.toInt())
+        cell.addView(
+            label,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        return cell
+    }
+
+    private fun openFolderDialog(id: String) {
+        val entries = folderContents(id)
+        if (entries.isEmpty()) {
+            deleteFolder(id)
+            persist()
+            renderAll()
+            return
+        }
+
+        // The dialog is reopened after content changes so the grid stays
+        // truthful (remove/add apps while it is open).
+        var dialog: AlertDialog? = null
+
+        val container = LinearLayout(this)
+        container.orientation = LinearLayout.VERTICAL
+        val grid = GridView(this)
+        grid.numColumns = 4
+        grid.horizontalSpacing = Ui.px(this, 2)
+        grid.verticalSpacing = Ui.px(this, 6)
+        grid.setPadding(Ui.px(this, 8), Ui.px(this, 8), Ui.px(this, 8), Ui.px(this, 8))
+        grid.adapter = object : android.widget.BaseAdapter() {
+            override fun getCount(): Int = entries.size
+            override fun getItem(position: Int): AppEntry = entries[position]
+            override fun getItemId(position: Int): Long = position.toLong()
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
+                convertView ?: makeFolderCell(entries[position])
+        }
+        grid.setOnItemClickListener { _, _, position, _ ->
+            repo.launch(entries[position])
+        }
+        grid.setOnItemLongClickListener { _, _, position, _ ->
+            val entry = entries[position]
+            AlertDialog.Builder(this)
+                .setItems(
+                    arrayOf(
+                        getString(R.string.menu_open),
+                        getString(R.string.menu_app_info),
+                        getString(R.string.menu_uninstall),
+                        getString(R.string.menu_remove),
+                    ),
+                ) { _, which ->
+                    when (which) {
+                        0 -> repo.launch(entry)
+                        1 -> openAppInfo(entry.component.packageName)
+                        2 -> uninstall(entry.component.packageName)
+                        3 -> {
+                            removeFromFolder(id, entry.flatKey)
+                            persist()
+                            renderAll()
+                            dialog?.dismiss()
+                            if (folders.containsKey(id)) openFolderDialog(id)
+                        }
+                    }
+                }
+                .show()
+            true
+        }
+        container.addView(
+            grid,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                Ui.px(this, 300),
+            ),
+        )
+        val addApps = TextView(this)
+        addApps.text = getString(R.string.folder_add_apps)
+        addApps.setTextColor(0xFFFF3B4E.toInt())
+        addApps.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        addApps.setPadding(Ui.px(this, 18), Ui.px(this, 12), Ui.px(this, 18), Ui.px(this, 12))
+        addApps.setOnClickListener {
+            showAddToFolderDialog(id) {
+                dialog?.dismiss()
+                openFolderDialog(id)
+            }
+        }
+        container.addView(addApps)
+
+        val titleView = TextView(this)
+        titleView.text = folderTitle(id)
+        titleView.setTextColor(0xFFFFFFFF.toInt())
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+        titleView.setPadding(Ui.px(this, 20), Ui.px(this, 16), Ui.px(this, 20), Ui.px(this, 4))
+        titleView.setOnClickListener {
+            showRenameFolderDialog(id) {
+                dialog?.dismiss()
+                openFolderDialog(id)
+            }
+        }
+
+        dialog = AlertDialog.Builder(this)
+            .setCustomTitle(titleView)
+            .setView(container)
+            .setNegativeButton(R.string.dialog_close, null)
+            .show()
+    }
+
+    private fun showAddToFolderDialog(id: String, onAdded: () -> Unit) {
+        val members = folders[id].orEmpty().toSet()
+        val candidates = repo.allApps().filter { !members.contains(it.flatKey) }
+        if (candidates.isEmpty()) return
+        val labels = candidates.map { it.label }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.folder_add_apps)
+            .setItems(labels) { _, which ->
+                folders[id]?.add(candidates[which].flatKey)
+                persist()
+                renderAll()
+                onAdded()
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    // ---- dashboard shortcuts -------------------------------------------------
+
+    private fun showShortcutPicker() {
+        val apps = repo.allApps()
+        if (apps.isEmpty()) return
+        val selected = prefs.gameShortcuts.toMutableSet()
+        val checked = BooleanArray(apps.size) { selected.contains(apps[it].flatKey) }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.menu_game_shortcuts)
+            .setMultiChoiceItems(
+                apps.map { it.label }.toTypedArray(),
+                checked,
+            ) { _, which, isChecked ->
+                checked[which] = isChecked
+            }
+            .setPositiveButton(R.string.dialog_ok) { _, _ ->
+                val pickedApps = apps.filterIndexed { index, _ -> checked[index] }
+                if (pickedApps.size > DASHBOARD_SHORTCUT_MAX) {
+                    Toast.makeText(this, R.string.toast_shortcut_limit, Toast.LENGTH_SHORT).show()
+                }
+                prefs.gameShortcuts = pickedApps
+                    .take(DASHBOARD_SHORTCUT_MAX)
+                    .map { it.flatKey }
+                    .toSet()
+                renderAll()
+            }
+            .setNegativeButton(R.string.dialog_cancel, null)
+            .show()
+    }
+
+    // ---- wallpaper accent ------------------------------------------------------
+
+    /**
+     * Re-derives the adaptive accent when the wallpaper changed.
+     * Returns true when the stored accent changed.
+     */
+    private fun refreshAutoAccent(): Boolean =
+        WallpaperTinter.refreshCachedAccent(this)
 
     // ---- intents & widgets -------------------------------------------------
 

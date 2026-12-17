@@ -33,6 +33,18 @@ sealed class HomeItem {
         override val rowSpan: Int = 2,
     ) : HomeItem()
 
+    /**
+     * A user folder. Contents and title live in the layout store, keyed by
+     * [id]; the grid only tracks the slot.
+     */
+    data class Folder(
+        val id: String,
+        override val col: Int,
+        override val row: Int,
+        override val colSpan: Int = 1,
+        override val rowSpan: Int = 1,
+    ) : HomeItem()
+
     /** A hosted third-party app widget. */
     data class Widget(
         val hostId: Int,

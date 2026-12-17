@@ -23,14 +23,23 @@ object Ui {
 
     fun px(context: Context, value: Int): Int = dp(context, value.toFloat()).toInt()
 
+    /**
+     * The effective accent color. Honors the adaptive (wallpaper-derived)
+     * accent when enabled; falls back to the user-chosen accent, then to
+     * the classic ZenX red.
+     */
     fun accent(context: Context): Int {
-        val hex = (context.applicationContext as ZenXApp).prefs.accent
+        val prefs = (context.applicationContext as ZenXApp).prefs
+        val hex = if (prefs.accentAuto) prefs.autoAccent else prefs.accent
         return try {
             Color.parseColor(hex)
         } catch (t: Throwable) {
             Color.parseColor("#FF3B4E")
         }
     }
+
+    /** True when two accent colors are close enough to skip a re-render. */
+    fun sameColor(a: Int, b: Int): Boolean = a == b
 
     /** Darker companion of [color], for gradient ends. */
     fun darken(color: Int, factor: Float = 0.6f): Int {

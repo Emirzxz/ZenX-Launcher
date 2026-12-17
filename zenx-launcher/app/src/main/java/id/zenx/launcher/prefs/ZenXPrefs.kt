@@ -65,6 +65,31 @@ class ZenXPrefs(context: Context) {
         get() = sp.getBoolean(KEY_FIRST_RUN, false)
         set(value) = sp.edit().putBoolean(KEY_FIRST_RUN, value).apply()
 
+    /**
+     * Manual dashboard shortcuts (app flat keys). Empty = auto-detect games.
+     */
+    var gameShortcuts: Set<String>
+        get() = sp.getStringSet(KEY_SHORTCUTS, emptySet()) ?: emptySet()
+        set(value) = sp.edit().putStringSet(KEY_SHORTCUTS, value).apply()
+
+    /**
+     * Adaptive accent: derive the accent color from the current wallpaper
+     * instead of the user-chosen accent.
+     */
+    var accentAuto: Boolean
+        get() = sp.getBoolean(KEY_ACCENT_AUTO, false)
+        set(value) = sp.edit().putBoolean(KEY_ACCENT_AUTO, value).apply()
+
+    /** Last accent derived from a wallpaper, as #RRGGBB (cached). */
+    var autoAccent: String
+        get() = sp.getString(KEY_AUTO_ACCENT, DEFAULT_ACCENT) ?: DEFAULT_ACCENT
+        set(value) = sp.edit().putString(KEY_AUTO_ACCENT, value).apply()
+
+    /** Wallpaper id the cached [autoAccent] was derived from. */
+    var autoAccentWallpaperId: Int
+        get() = sp.getInt(KEY_AUTO_ACCENT_WP, -1)
+        set(value) = sp.edit().putInt(KEY_AUTO_ACCENT_WP, value).apply()
+
     fun clearLayout() {
         sp.edit().remove(KEY_LAYOUT).apply()
     }
@@ -80,6 +105,10 @@ class ZenXPrefs(context: Context) {
         const val KEY_ICON_PACK = "icon_pack"
         const val KEY_LAYOUT = "layout_json"
         const val KEY_FIRST_RUN = "first_run_done"
+        const val KEY_SHORTCUTS = "game_shortcuts"
+        const val KEY_ACCENT_AUTO = "accent_auto"
+        const val KEY_AUTO_ACCENT = "auto_accent"
+        const val KEY_AUTO_ACCENT_WP = "auto_accent_wp"
         const val DEFAULT_ACCENT = "#FF3B4E"
     }
 }

@@ -23,6 +23,7 @@ import android.widget.TextView
 import android.widget.Toast
 import id.zenx.launcher.R
 import id.zenx.launcher.util.Ui
+import id.zenx.launcher.util.WallpaperTinter
 import id.zenx.launcher.util.zenxApp
 
 /**
@@ -104,6 +105,14 @@ class SettingsActivity : Activity() {
         })
         content.addView(toggleRow(getString(R.string.settings_clock_24h), prefs.clock24h) { checked ->
             prefs.clock24h = checked
+            markDirty()
+        })
+        content.addView(toggleRow(getString(R.string.settings_accent_auto), prefs.accentAuto) { checked ->
+            prefs.accentAuto = checked
+            if (checked) {
+                WallpaperTinter.resetCache()
+                WallpaperTinter.refreshCachedAccent(this)
+            }
             markDirty()
         })
 

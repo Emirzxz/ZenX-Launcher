@@ -7,7 +7,6 @@ package id.zenx.launcher.ui
 
 import android.app.ActivityManager
 import android.content.Context
-import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Canvas
 import android.graphics.Color
@@ -25,15 +24,17 @@ import android.view.MotionEvent
 import android.view.View
 import id.zenx.launcher.model.AppEntry
 import id.zenx.launcher.util.Ui
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * The ZenX gaming dashboard: dynamic glowing clock, live battery / memory /
- * storage readouts, CPU cores + uptime, and a quick-launch row of detected
- * games. Fully custom-drawn; no bitmap assets.
+ * The ZenX gaming dashboard: dynamic glowing clock, live battery / CPU /
+ * memory / storage readouts, cores + uptime, and a quick-launch row of
+ * gaming shortcuts (manually picked apps, or auto-detected games).
+ * Fully custom-drawn; refresh is throttled to real changes only.
  */
 class DashboardView(context: Context) : View(context) {
 
@@ -48,10 +49,10 @@ class DashboardView(context: Context) : View(context) {
     var clock24h: Boolean = true
         set(value) {
             field = value
-            tick()
+            forceTimeRefresh()
         }
 
-    var onGameTap: ((AppEntry) -> Unit)? = null
+    var onShortcutTap: ((AppEntry) -> Unit)? = null
 
     /** The stored pointer offset (for drag ghost placement). */
     var lastTouchX: Float = 0f
@@ -59,8 +60,10 @@ class DashboardView(context: Context) : View(context) {
     var lastTouchY: Float = 0f
         private set
 
-    private val games = ArrayList<AppEntry>()
-    private val gameRects = ArrayList<RectF>()
+    /** Quick-launch entries + whether they were auto-detected games. */
+    private val shortcuts = ArrayList<AppEntry>()
+    private var shortcutsAuto = true
+    private val shortcutRects = ArrayList<RectF>()
 
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
@@ -105,11 +108,12 @@ class DashboardView(context: Context) : View(context) {
     }
     private val barFill = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    // Live metrics, refreshed on tick.
+    // Live metrics, refreshed every METRICS_EVERY ticks.
     private var timeText: String = "--:--"
     private var dateText: String = ""
     private var batteryPct: Int = 0
     private var batteryCharging: Boolean = false
+    private var cpuPct: Float? = null
     private var ramPct: Float = 0f
     private var ramDetail: String = ""
     private var storagePct: Float = 0f
@@ -117,13 +121,16 @@ class DashboardView(context: Context) : View(context) {
     private var cpuCores: Int = Runtime.getRuntime().availableProcessors()
     private var uptimeText: String = ""
 
+    // /proc/stat sampling for CPU usage.
+    private var prevCpuSample: LongArray? = null
+
     private val gestureDetector = GestureDetector(
         context,
         object : GestureDetector.SimpleOnGestureListener() {
             override fun onSingleTapUp(e: MotionEvent): Boolean {
-                val idx = gameIndexAt(e.x, e.y)
+                val idx = shortcutIndexAt(e.x, e.y)
                 if (idx >= 0) {
-                    games.getOrNull(idx)?.let { onGameTap?.invoke(it) }
+                    shortcuts.getOrNull(idx)?.let { onShortcutTap?.invoke(it) }
                 } else {
                     performClick()
                 }
@@ -141,12 +148,16 @@ class DashboardView(context: Context) : View(context) {
     init {
         isClickable = true
         isLongClickable = true
-        barFill.setShader(null)
     }
 
-    fun setGames(list: List<AppEntry>) {
-        games.clear()
-        games.addAll(list.take(8))
+    /**
+     * Sets the quick-launch row. [auto] marks auto-detected games (used for
+     * the row caption); manual picks override the caption.
+     */
+    fun setShortcuts(list: List<AppEntry>, auto: Boolean) {
+        shortcuts.clear()
+        shortcuts.addAll(list.take(MAX_SHORTCUTS))
+        shortcutsAuto = auto
         invalidate()
     }
 
@@ -154,7 +165,7 @@ class DashboardView(context: Context) : View(context) {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        tick()
+        tick(force = true)
         handler.postDelayed(ticker, TICK_MS)
     }
 
@@ -166,19 +177,53 @@ class DashboardView(context: Context) : View(context) {
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
         if (visibility == View.VISIBLE) {
-            tick()
+            tick(force = true)
             handler.removeCallbacks(ticker)
             handler.postDelayed(ticker, TICK_MS)
         }
     }
 
-    private fun tick() {
+    private fun forceTimeRefresh() {
+        timeText = ""
+        tick(force = true)
+    }
+
+    /**
+     * 1 Hz heartbeat. The clock shows minutes, so a redraw only happens
+     * when the minute text changes; heavier metrics refresh every
+     * [METRICS_EVERY] ticks and also trigger a redraw on change only.
+     */
+    private fun tick(force: Boolean = false) {
+        var dirty = force
+
         val now = Date()
         val timePattern = if (clock24h) "HH:mm" else "hh:mm a"
-        timeText = SimpleDateFormat(timePattern, Locale.getDefault()).format(now)
-        dateText = SimpleDateFormat("EEE, d MMM", Locale.getDefault())
+        val newTime = SimpleDateFormat(timePattern, Locale.getDefault()).format(now)
+        if (newTime != timeText) {
+            timeText = newTime
+            dirty = true
+        }
+        val newDate = SimpleDateFormat("EEE, d MMM", Locale.getDefault())
             .format(now)
             .uppercase(Locale.getDefault())
+        if (newDate != dateText) {
+            dateText = newDate
+            dirty = true
+        }
+
+        if (tickCounter % METRICS_EVERY == 0 || force) {
+            if (refreshMetrics()) dirty = true
+        }
+        tickCounter++
+
+        if (dirty) invalidate()
+    }
+
+    private var tickCounter = 0
+
+    /** Refreshes battery/CPU/memory/storage; returns true on any change. */
+    private fun refreshMetrics(): Boolean {
+        var changed = false
 
         val battery = try {
             context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -189,8 +234,19 @@ class DashboardView(context: Context) : View(context) {
             val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
             val scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
             val plugged = battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
-            batteryCharging = plugged != 0
-            batteryPct = if (level >= 0 && scale > 0) (level * 100 / scale) else 0
+            val charging = plugged != 0
+            val pct = if (level >= 0 && scale > 0) (level * 100 / scale) else 0
+            if (pct != batteryPct || charging != batteryCharging) {
+                changed = true
+            }
+            batteryCharging = charging
+            batteryPct = pct
+        }
+
+        val newCpu = sampleCpuUsage()
+        if (newCpu != cpuPct) {
+            cpuPct = newCpu
+            changed = true
         }
 
         try {
@@ -198,8 +254,11 @@ class DashboardView(context: Context) : View(context) {
             val mi = ActivityManager.MemoryInfo()
             am.getMemoryInfo(mi)
             if (mi.totalMem > 0) {
-                ramPct = ((mi.totalMem - mi.availMem).toFloat() / mi.totalMem) * 100f
-                ramDetail = "${fmtGb(mi.totalMem - mi.availMem)} / ${fmtGb(mi.totalMem)}"
+                val pct = ((mi.totalMem - mi.availMem).toFloat() / mi.totalMem) * 100f
+                val detail = "${fmtGb(mi.totalMem - mi.availMem)} / ${fmtGb(mi.totalMem)}"
+                if (detail != ramDetail || kotlin.math.abs(pct - ramPct) > 1f) changed = true
+                ramPct = pct
+                ramDetail = detail
             }
         } catch (t: Throwable) {
             ramPct = 0f
@@ -210,8 +269,11 @@ class DashboardView(context: Context) : View(context) {
             val total = stat.totalBytes
             val free = stat.availableBytes
             if (total > 0) {
-                storagePct = ((total - free).toFloat() / total) * 100f
-                storageDetail = "${fmtGb(free)} free"
+                val pct = ((total - free).toFloat() / total) * 100f
+                val detail = "${fmtGb(free)} free"
+                if (detail != storageDetail) changed = true
+                storagePct = pct
+                storageDetail = detail
             }
         } catch (t: Throwable) {
             storagePct = 0f
@@ -222,13 +284,46 @@ class DashboardView(context: Context) : View(context) {
         val days = mins / (24 * 60)
         val hours = (mins % (24 * 60)) / 60
         val minutes = mins % 60
-        uptimeText = when {
+        val newUptime = when {
             days > 0 -> "${days}d ${hours}h"
             hours > 0 -> "${hours}h ${minutes}m"
             else -> "${minutes}m"
         }
+        if (newUptime != uptimeText) {
+            uptimeText = newUptime
+            changed = true
+        }
         cpuCores = Runtime.getRuntime().availableProcessors()
-        invalidate()
+        return changed
+    }
+
+    /**
+     * CPU busy percentage from /proc/stat deltas between refreshes.
+     * Returns null when unsupported (e.g. restricted procfs).
+     */
+    private fun sampleCpuUsage(): Float? {
+        val sample = try {
+            val line = File("/proc/stat").bufferedReader().use { it.readLine() } ?: return null
+            val parts = line.trim().split(Regex("\\s+")).drop(1)
+            if (parts.size < 5) return null
+            LongArray(parts.size) { parts[it].toLongOrNull() ?: 0L }
+        } catch (t: Throwable) {
+            return null
+        }
+        val prev = prevCpuSample
+        prevCpuSample = sample
+        if (prev == null || prev.size != sample.size) return null
+        var totalDelta = 0L
+        var idleDelta = 0L
+        for (i in sample.indices) {
+            val d = sample[i] - prev[i]
+            if (d < 0) return null
+            totalDelta += d
+            if (i == 3 || i == 4) idleDelta += d // idle + iowait
+        }
+        if (totalDelta <= 0) return null
+        val busy = totalDelta - idleDelta
+        return (busy.toFloat() / totalDelta * 100f).coerceIn(0f, 100f)
     }
 
     // ---- drawing ----------------------------------------------------------
@@ -238,9 +333,9 @@ class DashboardView(context: Context) : View(context) {
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0 || h <= 0) return
-        gameRects.clear()
+        shortcutRects.clear()
 
-        // soft top glow line
+        // Soft top glow line.
         canvas.drawRect(0f, 0f, w, dp(1.5f), glowPaint)
 
         val pad = h * 0.09f
@@ -256,27 +351,31 @@ class DashboardView(context: Context) : View(context) {
         textLabel.textSize = labelSize
         textValue.textSize = valueSize
 
-        // caption
         canvas.drawText("ZENX PERFORMANCE", pad, pad + captionSize, textCaption)
 
-        // clock + date on the left
+        // Clock + date on the left.
         val clockY = pad + captionSize + clockSize * 1.05f
         canvas.drawText(timeText, pad, clockY, textClock)
         canvas.drawText(dateText, pad + dp(1f), clockY + dateSize * 1.25f, textDate)
 
-        // metric bars on the right
+        // Metric bars on the right (3 or 4 rows depending on CPU support).
+        val metrics = ArrayList<Triple<String, String, Float>>(4)
+        metrics.add(Triple("BATTERY", batteryDetail(), batteryPct / 100f))
+        cpuPct?.let { metrics.add(Triple("CPU", "${it.roundToInt()}%", it / 100f)) }
+        metrics.add(Triple("MEMORY", ramDetail, ramPct / 100f))
+        metrics.add(Triple("STORAGE", storageDetail, storagePct / 100f))
+
         val metricsX = w * 0.54f
         val metricsW = w - metricsX - pad
-        val rowH = (h - pad * 2 - captionSize) / 3.2f
+        val rowH = (h - pad * 2 - captionSize) / (metrics.size + 0.4f)
         var rowY = pad + captionSize + rowH * 0.4f
-        drawMetric(canvas, metricsX, rowY, metricsW, "BATTERY", batteryDetail(), batteryPct / 100f)
-        rowY += rowH
-        drawMetric(canvas, metricsX, rowY, metricsW, "MEMORY", ramDetail, ramPct / 100f)
-        rowY += rowH
-        drawMetric(canvas, metricsX, rowY, metricsW, "STORAGE", storageDetail, storagePct / 100f)
+        for (metric in metrics) {
+            drawMetric(canvas, metricsX, rowY, metricsW, metric.first, metric.second, metric.third)
+            rowY += rowH
+        }
 
-        // bottom strip: cores/uptime + game quick launch
-        val iconSize = dp(34f)
+        // Bottom strip: cores/uptime + shortcut row.
+        val iconSize = dp(44f)
         val bottomY = h - pad * 0.6f
         val infoY = bottomY - iconSize - dp(6f)
         textLabel.textSize = h * 0.062f
@@ -287,18 +386,15 @@ class DashboardView(context: Context) : View(context) {
             textLabel,
         )
 
-        // game icons bottom-right
-        if (games.isNotEmpty()) {
+        // Shortcut icons bottom-right.
+        if (shortcuts.isNotEmpty()) {
             val step = iconSize + dp(10f)
-            var x = w - pad - games.size * step + dp(10f)
+            var x = w - pad - shortcuts.size * step + dp(10f)
             val y = bottomY - iconSize
-            for (i in games.indices) {
-                val icon = games[i].icon
+            for (i in shortcuts.indices) {
+                val icon = shortcuts[i].icon
                 val rect = RectF(x, y, x + iconSize, y + iconSize)
-                gameRects.add(rect)
-                if (icon.bounds.isEmpty) {
-                    icon.setBounds(0, 0, icon.intrinsicWidth.coerceAtLeast(1), icon.intrinsicHeight.coerceAtLeast(1))
-                }
+                shortcutRects.add(rect)
                 val save = canvas.save()
                 canvas.translate(rect.left, rect.top)
                 icon.setBounds(0, 0, iconSize.toInt(), iconSize.toInt())
@@ -307,8 +403,9 @@ class DashboardView(context: Context) : View(context) {
                 x += step
             }
         } else {
+            val caption = if (shortcutsAuto) "NO GAMES DETECTED" else "NO SHORTCUTS SET"
             textLabel.textSize = h * 0.06f
-            canvas.drawText("NO GAMES DETECTED", w - pad - textLabel.measureText("NO GAMES DETECTED"), bottomY - dp(2f), textLabel)
+            canvas.drawText(caption, w - pad - textLabel.measureText(caption), bottomY - dp(2f), textLabel)
         }
     }
 
@@ -335,9 +432,9 @@ class DashboardView(context: Context) : View(context) {
         canvas.drawRoundRect(x, barY, x + fillW, barY + barH, barH / 2, barH / 2, barFill)
     }
 
-    private fun gameIndexAt(x: Float, y: Float): Int {
-        for (i in gameRects.indices) {
-            if (gameRects[i].contains(x, y)) return i
+    private fun shortcutIndexAt(x: Float, y: Float): Int {
+        for (i in shortcutRects.indices) {
+            if (shortcutRects[i].contains(x, y)) return i
         }
         return -1
     }
@@ -362,5 +459,7 @@ class DashboardView(context: Context) : View(context) {
 
     private companion object {
         const val TICK_MS = 1000L
+        const val METRICS_EVERY = 3
+        const val MAX_SHORTCUTS = 8
     }
 }

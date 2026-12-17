@@ -33,6 +33,8 @@ class ZenXApp : Application() {
         iconPacks = IconPackManager(this, prefs, iconCache)
         appRepo = AppRepository(this)
         appRepo.start()
+        // Warm the icon pack mapping off the main thread (if one is set).
+        iconPacks.preload()
     }
 
     companion object {

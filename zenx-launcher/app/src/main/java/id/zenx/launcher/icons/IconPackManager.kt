@@ -83,6 +83,22 @@ class IconPackManager(
         packResources = null
         packPackage = null
         cache.clear()
+        if (packageName != null) preload()
+    }
+
+    /**
+     * Parses the pack's appfilter.xml off the main thread so the first
+     * render never blocks (large packs ship ~2000 mappings).
+     */
+    fun preload() {
+        if (prefs.iconPack == null) return
+        Thread {
+            try {
+                ensureLoaded()
+            } catch (t: Throwable) {
+                Log.w(TAG, "Icon pack preload failed", t)
+            }
+        }.start()
     }
 
     fun selectedPack(): String? = prefs.iconPack
