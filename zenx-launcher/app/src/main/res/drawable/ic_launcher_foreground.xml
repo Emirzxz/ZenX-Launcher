@@ -22,7 +22,9 @@
 
     <!-- Main "Z" glyph with a red gradient. -->
     <path android:pathData="M30,32 L70,32 L70,41 L47,65 L70,65 L70,74 L30,74 L30,65 L53,41 L30,41 Z">
-        <aapt:attr xmlns:aapt="http://schemas.android.com/aapt">
+        <aapt:attr
+            xmlns:aapt="http://schemas.android.com/aapt"
+            android:name="android:fillColor">
             <gradient
                 android:endX="70"
                 android:endY="74"
