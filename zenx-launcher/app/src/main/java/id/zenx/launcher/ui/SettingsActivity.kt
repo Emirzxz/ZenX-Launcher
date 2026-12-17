@@ -77,7 +77,7 @@ class SettingsActivity : Activity() {
         content.addView(
             underline,
             LinearLayout.LayoutParams(Ui.px(this, 56), Ui.px(this, 3)).apply {
-                topMargin = Ui.px(this, 8)
+                topMargin = Ui.px(this@SettingsActivity, 8)
             },
         )
 
@@ -90,7 +90,7 @@ class SettingsActivity : Activity() {
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = Ui.px(this, 6) },
+            ).apply { topMargin = Ui.px(this@SettingsActivity, 6) },
         )
 
         content.addView(sectionHeader(R.string.settings_section_features))
@@ -159,7 +159,7 @@ class SettingsActivity : Activity() {
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = Ui.px(this, 18) },
+            ).apply { topMargin = Ui.px(this@SettingsActivity, 18) },
         )
 
         setContentView(scroll)
@@ -305,7 +305,7 @@ class SettingsActivity : Activity() {
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
         text.setPadding(Ui.px(this, 14), Ui.px(this, 14), Ui.px(this, 14), Ui.px(this, 14))
         text.background = GradientDrawable().apply {
-            cornerRadius = Ui.dp(this, 12f)
+            cornerRadius = Ui.dp(this@SettingsActivity, 12f)
             setColor(0x18FFFFFF)
         }
         return text
@@ -318,7 +318,7 @@ class SettingsActivity : Activity() {
         button.setTextColor(Color.WHITE)
         button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         button.background = GradientDrawable().apply {
-            cornerRadius = Ui.dp(this, 14f)
+            cornerRadius = Ui.dp(this@SettingsActivity, 14f)
             setColor(0x18FFFFFF)
             setStroke(1, 0x33FF3B4E)
         }
